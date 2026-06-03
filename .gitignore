@@ -58,3 +58,5 @@ docker-compose.override.yml
 # ── Sistema operativo ────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+chroma_db/
