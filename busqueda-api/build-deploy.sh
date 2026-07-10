@@ -15,7 +15,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Variables del proyecto — ajusta estos valores antes de ejecutar el script.
 # ---------------------------------------------------------------------------
-GCP_PROJECT="project_id"
+GCP_PROJECT="project-6c8e3774-833d-451c-b3e"
 COMPONENT_NAME="busqueda-api"
 REPOSITORY_NAME="docker"
 GCP_REGION="us-central1"

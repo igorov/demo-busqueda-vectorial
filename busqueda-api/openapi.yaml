@@ -1,54 +1,54 @@
 openapi: "3.0.3"
 info:
-  title: Agente Simple
-  description: Agente conversacional con LangChain create_agent, FastAPI y PostgreSQL.
+  title: Búsqueda Vectorial
+  description: API de búsqueda semántica con embeddings OpenAI y Qdrant.
   version: "1.0.0"
 
 servers:
-  - url: http://localhost:8080
+  - url: https://busqueda-api-381330972992.us-central1.run.app
     description: Servidor local
 
 paths:
-  /api/chat:
+  /api/busqueda:
     post:
-      summary: Enviar un mensaje al agente
+      summary: Realizar una búsqueda semántica
       description: |
-        Recibe una pregunta del usuario y retorna la respuesta del agente.
-        Si `session_id` no se envía o viene vacío, se genera un UUID aleatorio.
-        El historial de conversación se recupera desde la base de datos usando el `session_id`.
-      operationId: chat
+        Recibe un texto de búsqueda, genera su embedding con OpenAI y busca
+        los documentos más similares en la base vectorial (Qdrant).
+      operationId: busqueda
       tags:
-        - chat
+        - busqueda
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ChatRequest"
+              $ref: "#/components/schemas/BusquedaRequest"
             examples:
-              nueva_sesion:
-                summary: Nueva sesión (sin session_id)
+              busqueda_simple:
+                summary: Búsqueda con límite por defecto
                 value:
-                  question: "¿Cuál es la fecha de hoy?"
-                  user: "igorov"
-              sesion_existente:
-                summary: Sesión existente
+                  input: "¿Cuál es la política de vacaciones?"
+              busqueda_con_limite:
+                summary: Búsqueda especificando límite de resultados
                 value:
-                  question: "¿Y qué hora es?"
-                  user: "igorov"
-                  session_id: "550e8400-e29b-41d4-a716-446655440000"
+                  input: "¿Cuál es la política de vacaciones?"
+                  limit: 3
       responses:
         "200":
-          description: Respuesta del agente
+          description: Resultados de la búsqueda
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ChatResponse"
+                $ref: "#/components/schemas/BusquedaResponse"
               example:
-                user: igorov
-                answer: "Hoy es 25 de mayo de 2026."
-                session_id: "550e8400-e29b-41d4-a716-446655440000"
-                trace_id: "123e4567-e89b-12d3-a456-426614174000"
+                input: "¿Cuál es la política de vacaciones?"
+                results:
+                  - id: "550e8400-e29b-41d4-a716-446655440000"
+                    source_file: "politicas_rrhh.pdf"
+                    document_name: "Política de vacaciones"
+                    content: "Los empleados tienen derecho a 15 días de vacaciones al año."
+                    score: 0.87
         "422":
           description: Error de validación en el request
           content:
@@ -60,50 +60,67 @@ paths:
 
 components:
   schemas:
-    ChatRequest:
+    BusquedaRequest:
       type: object
       required:
-        - question
-        - user
+        - input
       properties:
-        question:
+        input:
           type: string
-          description: Pregunta o mensaje del usuario
-          example: "¿Cuál es la fecha de hoy?"
-        user:
-          type: string
-          description: Identificador del usuario
-          example: igorov
-        session_id:
-          type: string
-          nullable: true
-          description: ID de sesión para continuar una conversación. Si está vacío o ausente, se genera uno aleatorio.
-          example: "550e8400-e29b-41d4-a716-446655440000"
+          description: Texto o pregunta a buscar en la base vectorial
+          example: "¿Cuál es la política de vacaciones?"
+        limit:
+          type: integer
+          description: Cantidad máxima de resultados a retornar
+          default: 5
+          example: 5
 
-    ChatResponse:
+    ElementoBusqueda:
       type: object
       required:
-        - user
-        - answer
-        - session_id
-        - trace_id
+        - id
+        - source_file
+        - document_name
+        - content
+        - score
       properties:
-        user:
+        id:
           type: string
-          description: Identificador del usuario
-          example: igorov
-        answer:
-          type: string
-          description: Respuesta generada por el agente
-          example: "Hoy es 25 de mayo de 2026."
-        session_id:
-          type: string
-          description: ID de sesión (generado si no se envió)
+          description: Identificador único del fragmento encontrado
           example: "550e8400-e29b-41d4-a716-446655440000"
-        trace_id:
+        source_file:
           type: string
-          description: ID único de trazabilidad generado por petición
-          example: "123e4567-e89b-12d3-a456-426614174000"
+          description: Archivo origen del documento
+          example: "politicas_rrhh.pdf"
+        document_name:
+          type: string
+          description: Nombre del documento
+          example: "Política de vacaciones"
+        content:
+          type: string
+          description: Contenido del fragmento encontrado
+          example: "Los empleados tienen derecho a 15 días de vacaciones al año."
+        score:
+          type: number
+          format: float
+          description: Puntaje de similitud semántica (0 a 1)
+          example: 0.87
+
+    BusquedaResponse:
+      type: object
+      required:
+        - input
+        - results
+      properties:
+        input:
+          type: string
+          description: Texto de búsqueda original
+          example: "¿Cuál es la política de vacaciones?"
+        results:
+          type: array
+          description: Lista de resultados encontrados, ordenados por relevancia
+          items:
+            $ref: "#/components/schemas/ElementoBusqueda"
 
     ValidationError:
       type: object
